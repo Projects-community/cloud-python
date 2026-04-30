@@ -1,0 +1,34 @@
+common:
+  read_types:
+    - "async_json"
+    - "async_grpc_dp"
+    - "async_grpc_cp"
+  file_sizes:
+    - 10737418240 # 10GiB in bytes
+  chunk_sizes_kib: [64]
+  num_ranges: [1]
+  rounds: 1
+  num_downloads_after_open: 3
+  ignore_first_download: true
+  duration: 30 # seconds
+  warmup_duration: 5 # seconds
+
+workload:
+  ############# multi process multi coroutine #########
+  - name: "read_seq_multi_process"
+    pattern: "seq"
+    coros: [1]
+    processes: [96]
+
+  - name: "read_rand_multi_process"
+    pattern: "rand"
+    coros: [1, 16]
+    processes: [1]
+
+  - name: "read_whole_multi_process"
+    pattern: "whole"
+    coros: [1]
+    processes: [1]
+
+defaults:
+  DEFAULT_STANDARD_BUCKET: "chandrasiri-benchmarks-rb"
