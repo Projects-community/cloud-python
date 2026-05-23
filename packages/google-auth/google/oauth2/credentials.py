@@ -349,7 +349,7 @@ class Credentials(
             google.oauth2.credentials.Credentials: A new credentials instance.
         """
         cred = self._make_copy()
-        cred._account = account
+        cred._account = account or ""
         return cred
 
     @_helpers.copy_docstring(credentials.CredentialsWithUniverseDomain)
