@@ -338,6 +338,7 @@ class Session(
             enable_polars_execution=context.enable_polars_execution,
             publisher=self._publisher,
             labels=tuple(labels.items()),
+            function_manager=self._function_session,
         )
 
     def __del__(self):
@@ -1958,7 +1959,7 @@ class Session(
         output_type: Optional[type] = None,
         dataset: str,
         bigquery_connection: Optional[str] = None,
-        name: str,
+        name: Optional[str] = None,
         packages: Optional[Sequence[str]] = None,
         max_batching_rows: Optional[int] = None,
         container_cpu: Optional[float] = None,
