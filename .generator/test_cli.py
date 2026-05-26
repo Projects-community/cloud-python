@@ -37,6 +37,8 @@ from cli import (
     _determine_library_namespace,
     _get_library_dist_name,
     _get_library_id,
+    _get_package_name,
+    _get_library_path,
     _get_libraries_to_prepare_for_release,
     _get_new_library_config,
     _get_previous_version,
@@ -994,6 +996,38 @@ def test_process_changelog_success():
     assert result == expected_result
 
 
+def test_process_changelog_success_preview():
+    """Tests that a preview package updates its changelog correctly when the anchor has the standard package name."""
+    current_date = datetime.now().strftime("%Y-%m-%d")
+    mock_content = """# Changelog\n[PyPI History][1]\n[1]: https://pypi.org/project/google-cloud-language/#history\n
+## [1.2.2](https://github.com/googleapis/google-cloud-python/compare/google-cloud-language-v1.2.1...google-cloud-language-v1.2.2) (2025-06-11)"""
+    expected_result = f"""# Changelog\n[PyPI History][1]\n[1]: https://pypi.org/project/google-cloud-language/#history\n
+## [1.2.3](https://github.com/googleapis/google-cloud-python/compare/google-cloud-language-v1.2.2...google-cloud-language-v1.2.3) ({current_date})\n\n
+### Documentation\n
+* fix typo in BranchRule comment ([9461532e7d19c8d71709ec3b502e5d81340fb661](https://github.com/googleapis/google-cloud-python/commit/9461532e7d19c8d71709ec3b502e5d81340fb661))\n\n
+### Features\n
+* add new UpdateRepository API ([9461532e7d19c8d71709ec3b502e5d81340fb661](https://github.com/googleapis/google-cloud-python/commit/9461532e7d19c8d71709ec3b502e5d81340fb661))\n\n
+### Bug Fixes\n
+* some fix ([1231532e7d19c8d71709ec3b502e5d81340fb661](https://github.com/googleapis/google-cloud-python/commit/1231532e7d19c8d71709ec3b502e5d81340fb661))
+* another fix ([1241532e7d19c8d71709ec3b502e5d81340fb661](https://github.com/googleapis/google-cloud-python/commit/1241532e7d19c8d71709ec3b502e5d81340fb661))\n
+## [1.2.2](https://github.com/googleapis/google-cloud-python/compare/google-cloud-language-v1.2.1...google-cloud-language-v1.2.2) (2025-06-11)"""
+    version = "1.2.3"
+    previous_version = "1.2.2"
+    library_id = "google-cloud-language-preview"
+    tag_format = "google-cloud-language-v{version}"
+
+    result = _process_changelog(
+        mock_content,
+        _MOCK_LIBRARY_CHANGES,
+        version,
+        previous_version,
+        library_id,
+        "googleapis/google-cloud-python",
+        tag_format,
+    )
+    assert result == expected_result
+
+
 def test_process_changelog_failure():
     """Tests that value error is raised if the changelog anchor string cannot be found"""
     with pytest.raises(ValueError):
@@ -1291,3 +1325,53 @@ def test_get_repo_name_from_repo_metadata_missing_repo(mocker):
     mocker.patch("cli._read_json_file", return_value={})
     with pytest.raises(ValueError):
         _get_repo_name_from_repo_metadata("base", "library_id", False)
+
+
+def test_get_package_name():
+    assert _get_package_name("google-cloud-language") == "google-cloud-language"
+    assert _get_package_name("google-cloud-language-preview") == "google-cloud-language"
+    assert _get_package_name("google-cloud-language-preview-preview") == "google-cloud-language-preview"
+
+
+@pytest.mark.parametrize(
+    "library_id, is_mono_repo, expected_path",
+    [
+        ("google-cloud-language", True, "packages/google-cloud-language"),
+        ("google-cloud-language-preview", True, "preview-packages/google-cloud-language"),
+        ("google-cloud-language", False, "."),
+        ("google-cloud-language-preview", False, "."),
+    ],
+)
+def test_get_library_path(library_id, is_mono_repo, expected_path):
+    assert _get_library_path(library_id, is_mono_repo) == expected_path
+
+
+def test_update_changelog_for_library_preview_package(mocker):
+    """Tests that _update_changelog_for_library writes to preview-packages directory for preview libraries."""
+    mock_content = """# Changelog
+
+[PyPI History][1]
+
+[1]: https://pypi.org/project/google-cloud-language/#history
+"""
+    mock_read = mocker.patch("cli._read_text_file", return_value=mock_content)
+    mock_write = mocker.patch("cli._write_text_file")
+    mock_path_exists = mocker.patch("cli.os.path.lexists", return_value=True)
+    _update_changelog_for_library(
+        "repo",
+        "output",
+        _MOCK_LIBRARY_CHANGES,
+        "1.2.3",
+        "1.2.2",
+        "google-cloud-language-preview",
+        True,
+        "{id}-v{version}",
+    )
+
+    assert mock_write.call_count == 2
+    mock_write.assert_any_call(
+        "output/preview-packages/google-cloud-language/CHANGELOG.md", mocker.ANY
+    )
+    mock_write.assert_any_call(
+        "output/preview-packages/google-cloud-language/docs/CHANGELOG.md", mocker.ANY
+    )

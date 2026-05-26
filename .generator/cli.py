@@ -309,7 +309,6 @@ def _get_library_id(request_data: Dict) -> str:
     return library_id
 
 
-
 def _get_repo_metadata_file_path(base: str, library_id: str, is_mono_repo: bool):
     """Constructs the full path to the .repo-metadata.json file.
 
@@ -321,7 +320,7 @@ def _get_repo_metadata_file_path(base: str, library_id: str, is_mono_repo: bool)
     Returns:
         str: The absolute path to the .repo-metadata.json file.
     """
-    path_to_library = f"packages/{library_id}" if is_mono_repo else "."
+    path_to_library = _get_library_path(library_id, is_mono_repo)
     return f"{base}/{path_to_library}/.repo-metadata.json"
 
 
@@ -882,8 +881,9 @@ def _process_changelog(
                 entry_parts.append(f"* {change[subject_key]} {commit_link}")
 
     new_entry_text = "\n".join(entry_parts)
+    package_name = _get_package_name(library_id)
     anchor_pattern = re.compile(
-        rf"(\[1\]: https://pypi\.org/project/{library_id}/#history)",
+        rf"(\[1\]: https://pypi\.org/project/{package_name}/#history)",
         re.MULTILINE,
     )
     replacement_text = f"\\g<1>\n\n{new_entry_text}"
@@ -922,11 +922,12 @@ def _update_changelog_for_library(
         tag_format(str): The format of the git tag.
     """
     if is_mono_repo:
-        relative_path = f"packages/{library_id}/CHANGELOG.md"
-        docs_relative_path = f"packages/{library_id}/docs/CHANGELOG.md"
+        path_to_library = _get_library_path(library_id, is_mono_repo)
+        relative_path = f"{path_to_library}/CHANGELOG.md"
+        docs_relative_path = f"{path_to_library}/docs/CHANGELOG.md"
     else:
         relative_path = "CHANGELOG.md"
-        docs_relative_path = f"docs/CHANGELOG.md"
+        docs_relative_path = "docs/CHANGELOG.md"
 
     changelog_src = f"{repo}/{relative_path}"
     changelog_dest = f"{output}/{relative_path}"
@@ -1022,7 +1023,7 @@ def handle_release_stage(
                     f"{library_id} version: {previous_version}\n"
                 )
 
-            path_to_library = f"packages/{library_id}" if is_mono_repo else "."
+            path_to_library = _get_library_path(library_id, is_mono_repo)
 
             _update_version_for_library(repo, output, path_to_library, version)
             if library_changes is not None:
